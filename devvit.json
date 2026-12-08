@@ -1,0 +1,53 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "pixel-forage",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": { "entry": "splash.html", "height": "tall", "inline": true },
+      "game": { "entry": "game.html", "height": "tall" },
+      "create": { "entry": "create.html", "height": "tall" },
+      "leaderboard": { "entry": "leaderboard.html", "height": "tall" },
+      "help": { "entry": "help.html", "height": "tall" }
+    }
+  },
+  "permissions": {
+    "redis": true,
+    "media": true
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Create a new post",
+        "description": "pixel-forage",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Remove Pixel Forage puzzle",
+        "description": "Remove this community puzzle",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/puzzle-remove"
+      }
+    ]
+  },
+  "forms": {
+    "exampleForm": "/internal/form/example-submit"
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "pixel_forage_test"
+  }
+}
