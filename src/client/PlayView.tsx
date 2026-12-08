@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type {
   GuessResponse,
   LeaderboardView,
@@ -17,20 +18,32 @@ const DIFFICULTY_COLOR = {
 
 function Leaderboard({ refreshKey, puzzleId }: { refreshKey: string; puzzleId?: string | undefined }) {
   const [scope, setScope] = useState<'daily' | 'alltime'>('daily');
-  const [data, setData] = useState<LeaderboardView | null>(null);
-  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ url: string; data: LeaderboardView | null; error: string }>({
+    url: '',
+    data: null,
+    error: '',
+  });
 
   const url = puzzleId
     ? `/api/leaderboard?scope=puzzle&id=${encodeURIComponent(puzzleId)}`
     : `/api/leaderboard?scope=${scope}`;
 
   useEffect(() => {
-    setData(null);
-    setError('');
+    let cancelled = false;
     call<LeaderboardView>(url)
-      .then(setData)
-      .catch((e: Error) => setError(e.message));
+      .then((data) => {
+        if (!cancelled) setResult({ url, data, error: '' });
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setResult({ url, data: null, error: e.message });
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [url, refreshKey]);
+
+  const data = result.url === url ? result.data : null;
+  const error = result.url === url ? result.error : '';
 
   const tab = (s: 'daily' | 'alltime', label: string) => (
     <button
@@ -95,12 +108,21 @@ export function PlayView({
   }, [q]);
 
   const status = view?.status;
-  const daily = view?.daily ?? false;
-    useEffect(() => {
-    if (!status) return;
-    if (daily) call<StatsView>('/api/stats').then(setStats).catch(() => {});
-    if (status !== 'playing') setShowBoard(true);
-  }, [status, daily]);
+  const daily = view?.kind === 'daily';
+  useEffect(() => {
+    if (!daily || !status || status === 'playing') return;
+    let cancelled = false;
+    call<StatsView>('/api/stats')
+      .then((value) => {
+        if (!cancelled) setStats(value);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setMessage(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, daily, q]);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -138,8 +160,9 @@ export function PlayView({
   if (!view) return <div style={{ padding: 16 }}>{message || 'Loading…'}</div>;
 
   const playing = view.status === 'playing';
+  const leaderboardVisible = showBoard || !playing;
   const attemptsLeft = view.maxAttempts - view.wrongGuesses.length;
-  const badge = (bg: string): React.CSSProperties => ({
+  const badge = (bg: string): CSSProperties => ({
     background: bg,
     color: '#fff',
     borderRadius: 12,
@@ -155,12 +178,12 @@ export function PlayView({
         <span style={badge('#555')}>
           {view.category ? `${CATEGORY_EMOJI[view.category]} ${view.category}` : '❓ Category hidden'}
         </span>
-        {view.daily && stats && (
-          <span style={{ marginLeft: 'auto' }} title={`Best streak: ${stats.bestStreak}`}>
+        {daily && stats && (
+          <span style={{ marginLeft: 'auto' }}>
             🔥 <b>{stats.streak}</b>
           </span>
         )}
-        {!view.daily && view.creator && (
+        {!daily && view.creator && (
           <span style={{ marginLeft: 'auto', fontSize: 12, opacity: 0.8 }}>by u/{view.creator}</span>
         )}
       </div>
@@ -230,37 +253,45 @@ export function PlayView({
         </>
       )}
 
-      {view.wrongGuesses.length > 0 && <p style={{ opacity: 0.8 }}>Wrong guesses: {view.wrongGuesses.join(', ')}</p>}
       {message && <p>{message}</p>}
 
       {view.reveal && (
-        <div style={{ marginTop: 12 }}>
-          <h3>
-            {view.status === 'won' ? '✅ Correct!' : '❌ Out of attempts'} It was: {view.reveal.answer}
-          </h3>
-          {view.reveal.facts.length > 0 && (
-            <ul>
-              {view.reveal.facts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
+        <>
+          <div style={{ marginTop: 12 }}>
+            <h3>
+              {view.status === 'won' ? '✅ Correct!' : '❌ Out of attempts'} It was: {view.reveal.answer}
+            </h3>
+            {view.reveal.fact && <p>{view.reveal.fact}</p>}
+          </div>
+          {daily && stats && (
+            <div style={{ marginTop: 12, padding: 12, background: '#fefaf3', boxShadow: '0 0 0 2px #3f5a3d' }}>
+              <h3 style={{ margin: '0 0 8px' }}>🔥 Daily stats</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                <div style={{ padding: 8, textAlign: 'center', background: '#c7eabb' }}>
+                  <small>Streak</small>
+                  <b style={{ display: 'block' }}>{stats.streak}</b>
+                </div>
+                <div style={{ padding: 8, textAlign: 'center', background: '#c7eabb' }}>
+                  <small>Wins</small>
+                  <b style={{ display: 'block' }}>{stats.wins}/{stats.played}</b>
+                </div>
+                <div style={{ padding: 8, textAlign: 'center', background: '#c7eabb' }}>
+                  <small>Total score</small>
+                  <b style={{ display: 'block' }}>{stats.totalScore}</b>
+                </div>
+              </div>
+            </div>
           )}
-          {view.daily && stats && (
-            <p>
-              🔥 Streak: <b>{stats.streak}</b> (best {stats.bestStreak}) · Wins: {stats.wins}/{stats.played} · Total:{' '}
-              {stats.totalScore}
-            </p>
-          )}
-        </div>
+        </>
       )}
 
-            {!showBoard && (
+      {!leaderboardVisible && (
         <button onClick={() => setShowBoard(true)} style={{ marginTop: 12 }}>
           🏆 Leaderboard
         </button>
       )}
-      {showBoard && <Leaderboard refreshKey={view.status} puzzleId={view.daily ? undefined : view.puzzleId} />}
-      {!view.daily && (
+      {leaderboardVisible && <Leaderboard refreshKey={view.status} puzzleId={daily ? undefined : puzzleId} />}
+      {!daily && (
         <div style={{ marginTop: 16, fontSize: 12, opacity: 0.85, display: 'flex', gap: 8, alignItems: 'center' }}>
           {view.creator === me ? (
             confirming ? (

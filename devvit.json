@@ -22,8 +22,8 @@
   "menu": {
     "items": [
       {
-        "label": "Create a new post",
-        "description": "pixel-forage",
+        "label": "Create today's Pixel Forage daily",
+        "description": "Publish today's daily puzzle post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"

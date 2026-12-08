@@ -47,7 +47,7 @@ function makeLevels(img: HTMLImageElement): string[] {
   });
 }
 
-function Counter({ value, max }: { value: string; max: number }) {
+export function Counter({ value, max }: { value: string; max: number }) {
   return (
     <div className="counter">
       {value.length}/{max}
@@ -55,7 +55,7 @@ function Counter({ value, max }: { value: string; max: number }) {
   );
 }
 
-function Create() {
+export function Create() {
   const [levels, setLevels] = useState<string[] | null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [category, setCategory] = useState<Category>('Landmarks');
@@ -102,12 +102,20 @@ function Create() {
 
     setBusy(true);
     try {
-      const urls: string[] = [];
-      for (let i = 0; i < levels.length; i++) {
-        setProgress(`Uploading image ${i + 1} of ${levels.length}…`);
-        const r = await call<{ url: string }>('/api/create/upload', { level: i, dataUrl: levels[i] });
-        urls.push(r.url);
+      const uploaded = new Map<number, string>();
+      for (const [i, level] of rules.levels.entries()) {
+        const dataUrl = levels[level];
+        if (!dataUrl) throw new Error('A selected image is missing.');
+        setProgress(`Uploading image ${i + 1} of ${rules.levels.length}…`);
+        const r = await call<{ url: string }>('/api/create/upload', { level, dataUrl });
+        uploaded.set(level, r.url);
       }
+      const fallbackLevel = rules.levels[0];
+      if (fallbackLevel === undefined) throw new Error('No images are configured for this difficulty.');
+      const fallbackUrl = uploaded.get(fallbackLevel);
+      if (!fallbackUrl) throw new Error('An uploaded image URL is missing.');
+      const urls = levels.map((_, level) => uploaded.get(level) ?? fallbackUrl);
+
       setProgress('Publishing…');
       const input: CreatePuzzleInput = {
         answer: answer.trim(),

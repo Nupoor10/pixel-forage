@@ -62,13 +62,12 @@ export type GuessResponse = { correct: boolean; view: PuzzleView };
 
 export type StatsView = {
   streak: number;
-  bestStreak: number;
   wins: number;
   played: number;
   totalScore: number;
 };
 
-export type LeaderboardScope = 'post' | 'alltime';
+export type LeaderboardScope = 'post' | 'alltime' | 'scores' | 'streaks';
 export type LeaderboardRow = { rank: number; username: string; score: number };
 export type LeaderboardView = {
   scope: LeaderboardScope;

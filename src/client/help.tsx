@@ -3,7 +3,7 @@ import { DIFFICULTIES } from '../shared/types';
 import { MIN_WIN_SCORE, RULES } from '../shared/rules';
 import { Screen, TopBar } from './ui';
 
-function Help() {
+export function Help() {
   return (
     <Screen>
       <div className="card">
@@ -84,14 +84,13 @@ function Help() {
         <h2 className="h2">Daily puzzles</h2>
         <p>
           One new puzzle every day (it changes at 00:00 UTC). Win on the day to grow your streak. Losing or skipping a
-          day resets it. Older dailies are fine to play for fun, but they don't count toward streaks or the
-          leaderboard.
+          day resets it. Older dailies are fine to play for fun, but they don't count toward streaks or total scores.
         </p>
 
         <h2 className="h2">Community puzzles</h2>
         <p>
-          Made by players, each with its own post and its own leaderboard. They don't affect streaks, and you can't
-          play a puzzle you created.
+          Made by players, each with its own post. Wins add to your all-time score but don't affect daily streaks, and
+          you can't play a puzzle you created.
         </p>
 
         <h2 className="h2">Make your own</h2>

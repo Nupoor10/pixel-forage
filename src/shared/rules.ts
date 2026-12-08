@@ -42,16 +42,6 @@ export const RULES: Record<Difficulty, DifficultyRules> = {
     hintPenalty: 150,
     showCategory: true,
   },
-  expert: {
-    levels: [0, 1, 4],
-    maxAttempts: 3,
-    maxHints: 0,
-    baseScore: 1500,
-    revealPenalty: 400,
-    wrongPenalty: 150,
-    hintPenalty: 0,
-    showCategory: false,
-  },
 };
 
 export const MIN_WIN_SCORE = 50;

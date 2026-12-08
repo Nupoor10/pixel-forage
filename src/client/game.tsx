@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GuessResponse, PuzzleView, StatsView } from '../shared/types';
 import { CATEGORY_EMOJI } from '../shared/types';
@@ -7,7 +8,7 @@ import { Screen, TopBar } from './ui';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
-function Game() {
+export function Game() {
   const [view, setView] = useState<PuzzleView | null>(null);
   const [stats, setStats] = useState<StatsView | null>(null);
   const [guess, setGuess] = useState('');
@@ -64,10 +65,10 @@ function Game() {
       setReported(true);
     });
 
-  const shell = (body: React.ReactNode) => (
+  const shell = (body: ReactNode) => (
     <Screen>
       <div className="card">
-        <TopBar title="Pixel Forage" />
+        <TopBar title="Pixel Forage" nowrapTitle />
         {body}
       </div>
     </Screen>
@@ -133,7 +134,7 @@ function Game() {
               </div>
               <div className="chip alt">
                 <small>Attempts left</small>
-                <b>
+                <b className="attempts-value">
                   {attemptsLeft}/{view.maxAttempts}
                 </b>
               </div>
@@ -163,18 +164,18 @@ function Game() {
                   onKeyDown={(e) => e.key === 'Enter' && submit()}
                   placeholder="What is this?"
                 />
-                <button className="btn green" onClick={submit} disabled={busy}>
+                <button className="btn green action-sm" onClick={submit} disabled={busy}>
                   Guess
                 </button>
               </div>
               <p className="cost">Each wrong guess costs {view.wrongPenalty}.</p>
 
               <div className="row">
-                <button className="btn yellow" onClick={reveal} disabled={busy || !view.canReveal}>
+                <button className="btn yellow action-sm" onClick={reveal} disabled={busy || !view.canReveal}>
                   Make it clearer (−{view.revealPenalty})
                 </button>
                 {view.hintsRemaining > 0 && (
-                  <button className="btn pink" onClick={hint} disabled={busy}>
+                  <button className="btn pink action-sm" onClick={hint} disabled={busy}>
                     Get a hint (−{view.hintPenalty})
                   </button>
                 )}
@@ -182,36 +183,42 @@ function Game() {
             </>
           )}
 
-          {view.wrongGuesses.length > 0 && (
-            <div style={{ marginTop: 10 }}>
-              {view.wrongGuesses.map((g, i) => (
-                <span key={i} className="guess">
-                  {g}
-                </span>
-              ))}
-            </div>
-          )}
           {message && <p className="note">{message}</p>}
 
           {view.reveal && (
-            <div className={`result ${view.status === 'won' ? 'won' : 'lost'}`}>
-              <h2 className="h2 hop">{view.status === 'won' ? 'Correct!' : 'Out of attempts'}</h2>
-              <p>
-                It was: <b>{view.reveal.answer}</b>
-              </p>
-              {view.reveal.fact && <p>{view.reveal.fact}</p>}
-              {view.kind === 'daily' && stats && (
-                <span className="pill">
-                  Streak: <b>{stats.streak}</b> (best {stats.bestStreak}) · Wins: {stats.wins}/{stats.played} ·
-                  Total: {stats.totalScore}
-                </span>
-              )}
-              {oldDaily && (
-                <p className="help-text">
-                  This was an older daily, so it doesn't count toward streaks or the leaderboard.
+            <>
+              <div className={`result ${view.status === 'won' ? 'won' : 'lost'}`}>
+                <h2 className="h2 hop">{view.status === 'won' ? 'Correct!' : 'Out of attempts'}</h2>
+                <p>
+                  It was: <b>{view.reveal.answer}</b>
                 </p>
+                {view.reveal.fact && <p>{view.reveal.fact}</p>}
+                {oldDaily && (
+                  <p className="help-text">
+                    This was an older daily, so it doesn't count toward streaks or the leaderboard.
+                  </p>
+                )}
+              </div>
+              {view.kind === 'daily' && stats && (
+                <div className="daily-stats">
+                  <div className="daily-stats-title"><span aria-hidden="true">🔥</span> Daily stats</div>
+                  <div className="daily-stats-grid">
+                    <div className="daily-stat">
+                      <small>Streak</small>
+                      <b>{stats.streak}</b>
+                    </div>
+                    <div className="daily-stat">
+                      <small>Wins</small>
+                      <b>{stats.wins}/{stats.played}</b>
+                    </div>
+                    <div className="daily-stat">
+                      <small>Total score</small>
+                      <b>{stats.totalScore}</b>
+                    </div>
+                  </div>
+                </div>
               )}
-            </div>
+            </>
           )}
 
           {view.kind === 'community' && (

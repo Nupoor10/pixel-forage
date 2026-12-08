@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { requestExpandedMode } from '@devvit/web/client';
 import type { PuzzleView } from '../shared/types';
@@ -7,7 +8,7 @@ import { Screen } from './ui';
 
 type Entry = 'game' | 'create' | 'leaderboard' | 'help';
 
-function Splash() {
+export function Splash() {
   const [view, setView] = useState<PuzzleView | null>(null);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -21,7 +22,7 @@ function Splash() {
       .catch(() => setFailed(true)); // e.g. logged out: the buttons still work
   }, []);
 
-  const open = (entry: Entry) => (e: React.MouseEvent) => {
+  const open = (entry: Entry) => (e: MouseEvent) => {
     requestExpandedMode(e.nativeEvent, entry);
   };
 
@@ -59,8 +60,8 @@ function Splash() {
   if (gone) {
     return (
       <Screen center>
-        <div className="card">
-          <h1 className="title">Pixel Forage</h1>
+        <div className="card splash-card" style={{ backgroundColor: '#e8f1e4' }}>
+          <h1 className="title splash-title">Pixel Forage</h1>
           <p className="tagline">This puzzle has been deleted.</p>
         </div>
       </Screen>
@@ -69,11 +70,10 @@ function Splash() {
 
   return (
     <Screen center>
-      <div className="card">
-        <h1 className="title">Pixel Forage</h1>
+      <div className="card splash-card" style={{ backgroundColor: '#e8f1e4' }}>
+        <h1 className="title splash-title">Pixel Forage</h1>
         <p className="tagline">
-          Squint at the pixels, hunt for clues and name the mystery! The fewer hints you forage, the bigger your
-          score.
+        Spot the mystery in the pixels. Use fewer hints to score higher!
         </p>
 
         <div className="preview">
@@ -81,31 +81,43 @@ function Splash() {
             {view ? (
               <img src={view.imageUrl} alt="Mystery preview" />
             ) : (
-              <div style={{ aspectRatio: '4 / 3', background: 'var(--sage)' }} />
+              <div style={{ width: '100%', height: '100%', background: 'var(--sage)' }} />
             )}
           </div>
         </div>
-        {meta && <div className="meta">{meta}</div>}
-        {status && <div className="status">{status}</div>}
+        {meta && <div className={`meta${status ? ' with-status' : ''}`}>{meta}</div>}
+        {status && <div className={`status after-meta${view?.status === 'won' ? ' solved' : ''}`}>{status}</div>}
 
         <div className="btn-grid">
           {view?.isOwner ? (
-            <button className="btn danger" onClick={() => setConfirming(true)} disabled={busy}>
+            <button
+              className="btn danger icon-btn"
+              onClick={() => setConfirming(true)}
+              disabled={busy}
+            >
+              <span className="qmark delete-icon" aria-hidden="true">🗑</span>
               Delete puzzle
             </button>
           ) : (
-            <button className="btn green" onClick={open('game')}>
+            <button
+              className="btn green icon-btn"
+              onClick={open('game')}
+            >
+              <span className="qmark" aria-hidden="true">▶</span>
               {finished ? 'View result' : 'Play'}
             </button>
           )}
-          <button className="btn pink" onClick={open('create')}>
+          <button className="btn pink icon-btn" onClick={open('create')}>
+            <span className="qmark create-icon" aria-hidden="true">+</span>
             Create new
           </button>
-          <button className="btn yellow" onClick={open('leaderboard')}>
+          <button className="btn yellow icon-btn" onClick={open('leaderboard')}>
+            <span className="qmark" aria-hidden="true">🏆</span>
             Leaderboard
           </button>
-          <button className="btn ghost" onClick={open('help')}>
-            <span className="qmark">?</span>How to play
+          <button className="btn ghost icon-btn" onClick={open('help')}>
+            <span className="qmark" aria-hidden="true">?</span>
+            How to play
           </button>
         </div>
 

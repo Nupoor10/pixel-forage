@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
   CATEGORIES,
   CATEGORY_EMOJI,
@@ -15,6 +16,8 @@ import { call } from './http';
 
 const GRIDS = [8, 16, 32, 64, 0]; // 0 = original
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const isDifficulty = (value: string): value is Difficulty => DIFFICULTIES.some((d) => d === value);
+const isCategory = (value: string): value is Category => CATEGORIES.some((c) => c === value);
 
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -41,22 +44,22 @@ function makeLevels(img: HTMLImageElement): string[] {
   });
 }
 
-const field: React.CSSProperties = { width: '100%', padding: 8, boxSizing: 'border-box' };
-const label: React.CSSProperties = { display: 'block', marginTop: 10, fontSize: 13, fontWeight: 600 };
+const field: CSSProperties = { width: '100%', padding: 8, boxSizing: 'border-box' };
+const label: CSSProperties = { display: 'block', marginTop: 10, fontSize: 13, fontWeight: 600 };
 
 export function CreateView({ onCreated }: { onCreated: (r: CreateResult) => void }) {
   const [levels, setLevels] = useState<string[] | null>(null);
   const [answer, setAnswer] = useState('');
   const [alternates, setAlternates] = useState('');
   const [category, setCategory] = useState<Category>('Landmarks');
+  const [customCategory, setCustomCategory] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [hints, setHints] = useState(['', '', '']);
-  const [facts, setFacts] = useState('');
+  const [fact, setFact] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const [listed, setListed] = useState(true);
 
   const rules = RULES[difficulty];
 
@@ -92,11 +95,11 @@ export function CreateView({ onCreated }: { onCreated: (r: CreateResult) => void
         answer: answer.trim(),
         alternates: alternates.split(',').map((s) => s.trim()).filter(Boolean),
         category,
+        customCategory: category === 'Others' ? customCategory.trim() : '',
         difficulty,
         hints: hints.map((h) => h.trim()).filter(Boolean),
-        facts: facts.split('\n').map((s) => s.trim()).filter(Boolean),
+        fact: fact.trim(),
         levelImages: urls,
-        listed
       };
       const res = await call<CreateResult>('/api/create', input);
       onCreated(res);
@@ -130,25 +133,45 @@ export function CreateView({ onCreated }: { onCreated: (r: CreateResult) => void
           </div>
 
           <label style={label}>3. Difficulty</label>
-          <select style={field} value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
+          <select
+            style={field}
+            value={difficulty}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (isDifficulty(value)) setDifficulty(value);
+            }}
+          >
             {DIFFICULTIES.map((d) => (
               <option key={d} value={d}>
-                {d} · {rules === RULES[d] ? '' : ''}
-                {RULES[d].levels.length} reveals · {RULES[d].maxAttempts} attempts · {RULES[d].maxHints} hints
+                {d} · {RULES[d].levels.length} reveals · {RULES[d].maxAttempts} attempts · {RULES[d].maxHints} hints
               </option>
             ))}
           </select>
 
           <label style={label}>4. Category</label>
-          <select style={field} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+          <select
+            style={field}
+            value={category}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (isCategory(value)) setCategory(value);
+            }}
+          >
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_EMOJI[c]} {c}
               </option>
             ))}
           </select>
-          {!rules.showCategory && <small>Expert hides the category until the game ends.</small>}
-
+          {category === 'Others' && (
+            <input
+              style={field}
+              value={customCategory}
+              maxLength={LIMITS.customCategory}
+              onChange={(e) => setCustomCategory(e.target.value)}
+              placeholder="Add your own category"
+            />
+          )}
           <label style={label}>5. Answer</label>
           <input
             style={field}
@@ -182,18 +205,14 @@ export function CreateView({ onCreated }: { onCreated: (r: CreateResult) => void
             />
           ))}
 
-          <label style={label}>7. Facts shown after the game (optional, one per line)</label>
+          <label style={label}>7. Fact shown after the game (optional)</label>
           <textarea
             style={{ ...field, minHeight: 70 }}
-            value={facts}
-            onChange={(e) => setFacts(e.target.value)}
+            value={fact}
+            onChange={(e) => setFact(e.target.value)}
             placeholder="Built in 1632…"
           />
 
-          <label style={{ ...label, fontWeight: 400 }}>
-            <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} /> List in
-            Community puzzles. Untick to share only through the post.
-          </label>
           <label style={{ ...label, fontWeight: 400 }}>
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> I own this image or
             have the right to share it, and it follows Reddit's content policy.

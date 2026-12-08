@@ -17,16 +17,26 @@ import { RULES, potentialScore } from '../../shared/rules';
 import { dateKey, getDailyPuzzle, getPuzzleById, saveCommunityPuzzle, type Puzzle } from '../core/puzzles';
 import { isCorrect } from '../core/answers';
 import { validateCreateInput } from '../core/validate';
-import { puzzleBoardKey, recordPuzzleWin } from '../core/community';
+import { puzzleBoardKey, recordPuzzleWin, syncPuzzleScores } from '../core/community';
 import { getPostMeta } from '../core/postMeta';
 import { createCommunityPost } from '../core/puzzlePost';
 import { REPORT_THRESHOLD, removePuzzle, reportsKey } from '../core/moderation';
-import { ALLTIME_BOARD_KEY, dailyBoardKey, loadStreak, recordResult, toStatsView } from '../core/stats';
+import {
+  ALLTIME_BOARD_KEY,
+  dailyBoardKey,
+  loadStreak,
+  recordResult,
+  refreshStreakBoardEntry,
+  STREAK_BOARD_KEY,
+  toStatsView,
+  topStreaks,
+} from '../core/stats';
 
 type State = { step: number; wrong: string[]; hints: number; status: Status; score: number };
 type Current = { puzzle: Puzzle; kind: PostKind; date: string | null };
 
 export const api = new Hono();
+const LEADERBOARD_TOP_N = 10;
 
 const needLogin = { error: 'Please log in to play.' };
 const ownPuzzle = { error: "You created this puzzle, so you can't play it." };
@@ -216,19 +226,38 @@ api.post('/hint', async (c) => {
 api.get('/stats', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json(needLogin, 401);
-  const stats: StatsView = toStatsView(await loadStreak(userId), dateKey());
+  const today = dateKey();
+  const username = await reddit.getCurrentUsername();
+  const streak = username
+    ? await refreshStreakBoardEntry(userId, username, today)
+    : await loadStreak(userId);
+  const totalScore = username ? await redis.zScore(ALLTIME_BOARD_KEY, username) : undefined;
+  const stats: StatsView = toStatsView(streak, today, totalScore ?? streak.totalScore);
   return c.json(stats);
 });
 
-// GET /api/leaderboard?scope=post|alltime
+// GET /api/leaderboard?scope=scores|streaks
 api.get('/leaderboard', async (c) => {
-  const scope: LeaderboardScope = c.req.query('scope') === 'alltime' ? 'alltime' : 'post';
+  const requestedScope = c.req.query('scope');
+  const scope: LeaderboardScope =
+    requestedScope === 'scores' || requestedScope === 'streaks' || requestedScope === 'alltime'
+      ? requestedScope
+      : 'post';
 
   let key: string;
   let label: string;
-  if (scope === 'alltime') {
+  const today = dateKey();
+  if (scope === 'scores' || scope === 'alltime') {
+    const cur = await resolveCurrent();
+    if (cur?.kind === 'community') await syncPuzzleScores(cur.puzzle.id);
     key = ALLTIME_BOARD_KEY;
-    label = 'All-time (daily puzzles)';
+    label = 'Total score · all puzzles';
+  } else if (scope === 'streaks') {
+    const userId = context.userId;
+    const username = await reddit.getCurrentUsername();
+    if (userId && username) await refreshStreakBoardEntry(userId, username, today);
+    key = STREAK_BOARD_KEY;
+    label = 'Daily streaks';
   } else {
     const cur = await resolveCurrent();
     if (!cur) return c.json({ error: 'Puzzle not found.' }, 404);
@@ -241,21 +270,34 @@ api.get('/leaderboard', async (c) => {
     }
   }
 
-  const top = await redis.zRange(key, 0, 9, { by: 'rank', reverse: true });
+  const top =
+    scope === 'streaks'
+      ? (await topStreaks(today, LEADERBOARD_TOP_N)).map((entry) => ({
+          member: entry.username,
+          score: entry.score,
+        }))
+      : await redis.zRange(key, 0, LEADERBOARD_TOP_N - 1, { by: 'rank', reverse: true });
   const entries = top.map((e, i) => ({ rank: i + 1, username: e.member, score: e.score }));
 
   let me: LeaderboardView['me'] = null;
+  const userId = context.userId;
   const username = await reddit.getCurrentUsername();
-  if (username) {
+  const member = scope === 'streaks' ? userId : username;
+  if (username && member) {
     const [score, rank, total] = await Promise.all([
-      redis.zScore(key, username),
-      redis.zRank(key, username),
+      redis.zScore(key, member),
+      redis.zRank(key, member),
       redis.zCard(key),
     ]);
     if (score !== undefined && rank !== undefined) me = { rank: total - rank, username, score };
   }
 
-  return c.json<LeaderboardView>({ scope, label, entries, me });
+  return c.json<LeaderboardView>({
+    scope: scope === 'alltime' ? 'scores' : scope,
+    label,
+    entries,
+    me,
+  });
 });
 
 // ───────────────────────── moderation ─────────────────────────

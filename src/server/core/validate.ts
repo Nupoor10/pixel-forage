@@ -9,7 +9,7 @@ const fail = (error: string): Result => ({ ok: false, error });
 const isStr = (v: unknown): v is string => typeof v === 'string';
 
 // Collapse control characters, newlines and repeated spaces into single spaces.
-const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (s: string) => s.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function strList(v: unknown, maxItems: number, maxLen: number): string[] | null {
   if (!Array.isArray(v) || v.length > maxItems) return null;
